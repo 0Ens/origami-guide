@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyStep, createSheet, poseFlat } from '../fold-engine'
+import { applyStep, createSheet, poseFlat, type Vec3 } from '../fold-engine'
 import { paperBuffers } from './paperBuffers'
 
 /** z of the normal of every triangle: positive means the front side faces up. */
@@ -39,5 +39,14 @@ describe('paperBuffers', () => {
     expect(zs.filter((z) => z < 0)).toHaveLength(2)
     expect(buffers.center[0]).toBeCloseTo(0.25)
     expect(buffers.zRange[1]).toBeGreaterThan(0)
+  })
+
+  it('draws a bent face with its own triangles, still outlined by its vertices', () => {
+    const [sheet] = poseFlat(createSheet())
+    const surface: Vec3[] = [[0, 0, 0], [1, 0, 0], [0.5, 0.5, 0.25]]
+    const buffers = paperBuffers([{ ...sheet, surface }])
+    expect(buffers.triangles).toHaveLength(9)
+    expect(buffers.edges).toHaveLength(4 * 6)
+    expect(buffers.zRange).toEqual([0, 0.25])
   })
 })

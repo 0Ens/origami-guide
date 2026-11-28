@@ -73,8 +73,24 @@ export interface ShapeSpec {
   readonly kind: 'shape'
   /** Earlier folds to open part of the way. */
   readonly opens: readonly OpenFold[]
+  /** The walls of a pocket bulge apart, like the mouth of a cup. */
+  readonly pocket?: PocketSpec
   /** Then the whole model turns, for example to stand on its base. */
   readonly turn?: TurnModel
+}
+
+/**
+ * A pocket that is pushed open: the paper bends instead of turning on a
+ * hinge. Its two walls stay joined along their fold lines and bulge apart
+ * most where they are farthest from all of them, at the mouth.
+ */
+export interface PocketSpec {
+  /** The step whose fold joins the walls: the paper it moved is one wall. */
+  readonly between: number
+  /** Later steps whose fold lines also hold the walls together. Their paper belongs to the other wall. */
+  readonly closed: readonly number[]
+  /** How far each wall moves out at the widest point, in sheet widths. */
+  readonly depth: number
 }
 
 export interface TurnModel {

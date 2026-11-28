@@ -1,6 +1,6 @@
-import { centroid, cross, lineThrough, rotateAroundLine, sub, type Line } from './geometry'
+import { centroid, cross, lineThrough, rotateAroundLine, signedDistance, sub, type Line } from './geometry'
 import { FoldError, type StepPlan } from './fold'
-import type { Face, PaperState, ShapeSpec, Vec2 } from './types'
+import type { Face, PaperState, PocketSpec, ShapeSpec, Vec2 } from './types'
 
 /** A turn around a line in the coordinates of the finished flat model. */
 export interface Spin {
@@ -15,6 +15,26 @@ export interface Hinge extends Spin {
   readonly radians: number
   readonly faces: ReadonlySet<string>
 }
+
+/** A pocket pushed open: its two walls bend apart; see `pocketOffset`. */
+export interface Pocket {
+  /** Fold lines that hold the walls together, turned so the paper lies on their left. */
+  readonly seams: readonly Line[]
+  /** Which way each face bulges: +1 towards the viewer, -1 away from them. */
+  readonly sides: ReadonlyMap<string, 1 | -1>
+  /** Makes the widest point of the pocket move out by its depth. */
+  readonly scale: number
+}
+
+/**
+ * How far the paper at `p` moves out of the flat model (before its side's
+ * sign). It grows with the distance from every seam and is 0 on each of
+ * them, so the walls stay joined there and part most at the mouth.
+ */
+export const pocketOffset = (pocket: Pocket, p: Vec2): number => pocket.scale * spread(pocket.seams, p)
+
+const spread = (seams: readonly Line[], p: Vec2): number =>
+  seams.reduce((product, seam) => product * Math.max(0, signedDistance(seam, p)), 1)
 
 /**
  * Plans the last step, which bends the flat model into its 3D shape.
@@ -49,14 +69,89 @@ export function planShape(states: readonly PaperState[], plans: readonly StepPla
   const opened = hinges.flatMap((h) => [...h.faces])
   if (new Set(opened).size !== opened.length) throw new FoldError('Two openings move the same paper')
 
+  // A bent wall would come off a hinge, so a pocket opens alone.
+  if (spec.pocket && hinges.length > 0) throw new FoldError('A pocket cannot be opened together with other folds')
+  const pocket = spec.pocket && planPocket(flat, plans, spec.pocket)
   const turn = spec.turn && turnAround(flat, plans, spec.turn.about, spec.turn.angle)
 
   return {
     before: flat.faces,
-    moving: new Set(turn ? flat.faces.map((f) => f.id) : opened),
-    motion: { type: 'shape', hinges, ...(turn && { turn }) },
+    moving: new Set(turn || pocket ? flat.faces.map((f) => f.id) : opened),
+    motion: { type: 'shape', hinges, ...(pocket && { pocket }), ...(turn && { turn }) },
     after: flat,
   }
+}
+
+/**
+ * One wall is the paper step `between` moved, without the paper the closing
+ * steps moved; the other wall is everything else. Paper only joins across
+ * the walls along the seams, so bending each wall on its own never tears it.
+ */
+function planPocket(flat: PaperState, plans: readonly StepPlan[], spec: PocketSpec): Pocket {
+  const { between, closed, depth } = spec
+  const fold = (step: number, role: string) => {
+    const plan = stepPlan(plans, step, role)
+    if (plan.motion.type !== 'hinge' || plan.motion.returns) {
+      throw new FoldError(`Step ${step} is not a fold, so it cannot ${role}`)
+    }
+    return plan
+  }
+  const steps = [between, ...closed]
+  const folds = steps.map((step, i) => fold(step, i === 0 ? 'hold a pocket' : 'close the pocket'))
+  closed.forEach((later) => {
+    if (later <= between) throw new FoldError(`Step ${later} closing the pocket must come after step ${between}`)
+  })
+
+  const closing = folds.slice(1).flatMap((plan) => [...plan.moving])
+  const wall = flat.faces.filter((f) => descends(f.id, folds[0].moving) && !descends(f.id, closing))
+  const rest = flat.faces.filter((f) => !wall.includes(f))
+  if (wall.length === 0 || rest.length === 0) throw new FoldError(`Step ${between} leaves no pocket to open`)
+
+  const inside = mean(wall.map((f) => centroid(f.xy)))
+  const seams = folds.map((plan, i) => {
+    const faces = flat.faces.filter((f) => descends(f.id, plan.moving))
+    const line = lineToday(plan, plans.slice(steps[i]), faces, steps[i])
+    return signedDistance(line, inside) >= 0 ? line : reversed(line)
+  })
+
+  const layer = (faces: readonly Face[]) => faces.reduce((sum, f) => sum + f.layer, 0) / faces.length
+  // The wall lying on top bulges towards the viewer, the other one away.
+  const up = layer(wall) >= layer(rest)
+  const sides = new Map(flat.faces.map((f): [string, 1 | -1] => [f.id, wall.includes(f) === up ? 1 : -1]))
+
+  const widest = widestSpread(flat.faces, seams)
+  if (widest < 1e-9) throw new FoldError('The pocket has no room to open')
+  return { seams, sides, scale: depth / widest }
+}
+
+const mean = (points: readonly Vec2[]): Vec2 => [
+  points.reduce((sum, p) => sum + p[0], 0) / points.length,
+  points.reduce((sum, p) => sum + p[1], 0) / points.length,
+]
+
+const reversed = (line: Line): Line => ({
+  origin: line.origin,
+  direction: [-line.direction[0], -line.direction[1]],
+  normal: [-line.normal[0], -line.normal[1]],
+})
+
+/** The largest spread over the paper, found on a grid over every face. */
+function widestSpread(faces: readonly Face[], seams: readonly Line[]): number {
+  const n = 16
+  let widest = 0
+  for (const { xy } of faces) {
+    const a = xy[0]
+    for (let i = 1; i < xy.length - 1; i++) {
+      const [ab, ac] = [sub(xy[i], a), sub(xy[i + 1], a)]
+      for (let s = 0; s <= n; s++) {
+        for (let t = 0; s + t <= n; t++) {
+          const p: Vec2 = [a[0] + (ab[0] * s + ac[0] * t) / n, a[1] + (ab[1] * s + ac[1] * t) / n]
+          widest = Math.max(widest, spread(seams, p))
+        }
+      }
+    }
+  }
+  return widest
 }
 
 function turnAround(flat: PaperState, plans: readonly StepPlan[], step: number, angle: number): Spin {

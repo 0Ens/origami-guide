@@ -13,7 +13,7 @@ import {
   type Line,
 } from './geometry'
 import { byLayer, convexOverlap, normalizeLayers } from './layers'
-import type { Hinge, Spin } from './shape'
+import type { Hinge, Pocket, Spin } from './shape'
 import { splitFace } from './split'
 import type { Face, FoldSpec, LineFoldSpec, PaperState, Vec2 } from './types'
 
@@ -25,8 +25,8 @@ export type Motion =
   | { readonly type: 'flip'; readonly axis: Line }
   /** Spin in the table plane. */
   | { readonly type: 'rotate'; readonly center: Vec2; readonly radians: number }
-  /** Open earlier folds part of the way, then turn the whole model; the result is not flat. */
-  | { readonly type: 'shape'; readonly hinges: readonly Hinge[]; readonly turn?: Spin }
+  /** Open earlier folds part of the way or bend a pocket open, then turn the whole model; the result is not flat. */
+  | { readonly type: 'shape'; readonly hinges: readonly Hinge[]; readonly pocket?: Pocket; readonly turn?: Spin }
 
 /**
  * Everything needed to show a step: the faces at its start (already cut

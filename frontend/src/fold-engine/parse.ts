@@ -1,5 +1,5 @@
 import { FoldError } from './fold'
-import type { FoldSpec, TurnModel, Vec2 } from './types'
+import type { FoldSpec, PocketSpec, TurnModel, Vec2 } from './types'
 
 /**
  * Turns untrusted JSON (e.g. from the API) into a FoldSpec, or explains
@@ -48,11 +48,24 @@ export function parseFoldSpec(input: unknown): FoldSpec {
       return {
         kind: 'shape',
         opens,
+        ...(value.pocket !== undefined && { pocket: pocketSpec(value.pocket) }),
         ...(value.turn !== undefined && { turn: turnModel(value.turn) }),
       }
     }
     default:
       throw new FoldError(`Unknown fold kind ${JSON.stringify(value.kind)}`)
+  }
+}
+
+function pocketSpec(input: unknown): PocketSpec {
+  const pocket = object(input, 'fold.pocket')
+  if (!Array.isArray(pocket.closed)) throw new FoldError('fold.pocket.closed must be a list of steps')
+  const depth = number(pocket.depth, 'fold.pocket.depth')
+  if (depth <= 0 || depth > 0.5) throw new FoldError('fold.pocket.depth must be above 0 and at most 0.5')
+  return {
+    between: number(pocket.between, 'fold.pocket.between'),
+    closed: pocket.closed.map((s: unknown, i: number) => number(s, `fold.pocket.closed[${i}]`)),
+    depth,
   }
 }
 

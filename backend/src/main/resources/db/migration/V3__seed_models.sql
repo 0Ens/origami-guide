@@ -81,9 +81,9 @@ WITH data (step_number, fold, en, tr) AS (VALUES
     (6, '{"kind":"fold","line":[[0,0.9142135624],[1,0.9142135624]],"direction":"mountain","moving":[0.5,1.15]}',
      'Fold the other flap down behind.',
      'Diğer kanadı arkaya doğru indir.'),
-    (7, '{"kind":"shape","opens":[{"step":2,"angle":30,"keep":[3,4]}],"turn":{"about":2,"angle":90}}',
-     'Gently open the top and stand the cup up. It is ready!',
-     'Ağzını nazikçe aç ve bardağı dik tut. Bardağın hazır!')
+    (7, '{"kind":"shape","opens":[],"pocket":{"between":2,"closed":[3,4],"depth":0.12},"turn":{"about":2,"angle":90}}',
+     'Gently push the front and back apart to open the mouth, then stand the cup up. It is ready!',
+     'Ön ve arka yüzü hafifçe birbirinden ayırarak ağzını aç, sonra bardağı dik tut. Bardağın hazır!')
 ), inserted AS (
     INSERT INTO fold_steps (model_id, step_number, fold)
     SELECT m.id, data.step_number, data.fold::jsonb
