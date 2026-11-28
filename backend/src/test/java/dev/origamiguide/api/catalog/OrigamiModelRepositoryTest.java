@@ -1,6 +1,7 @@
 package dev.origamiguide.api.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.origamiguide.api.TestcontainersConfiguration;
 import java.math.BigDecimal;
@@ -29,7 +30,7 @@ class OrigamiModelRepositoryTest {
 
     @Test
     void findsModelBySlugWithTranslationsAndOrderedSteps() {
-        OrigamiModel model = newModel("dog-face", 1);
+        OrigamiModel model = newModel("test-dog", 1);
         model.addStep("{\"kind\": \"fold\", \"direction\": \"valley\"}", Map.of("en", "Fold in half."));
         model.addStep("{\"kind\": \"flip\"}", Map.of("en", "Turn over.", "tr", "Ters cevir."));
         repository.save(model);
@@ -38,7 +39,7 @@ class OrigamiModelRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        OrigamiModel found = repository.findBySlug("dog-face").orElseThrow();
+        OrigamiModel found = repository.findBySlug("test-dog").orElseThrow();
 
         assertThat(found.getTranslations()).containsOnlyKeys("en", "tr");
         assertThat(found.getPaper().sizeCm()).isEqualByComparingTo("15.0");
@@ -49,13 +50,13 @@ class OrigamiModelRepositoryTest {
 
     @Test
     void storesFoldDefinitionAsJsonb() {
-        OrigamiModel model = newModel("cup", 1);
+        OrigamiModel model = newModel("test-cup", 1);
         model.addStep("{\"kind\":\"fold\",\"line\":[[0,0],[1,1]]}", Map.of("en", "Fold."));
         repository.save(model);
         entityManager.flush();
         entityManager.clear();
 
-        String fold = repository.findBySlug("cup").orElseThrow().getSteps().getFirst().getFold();
+        String fold = repository.findBySlug("test-cup").orElseThrow().getSteps().getFirst().getFold();
 
         // PostgreSQL normalizes JSONB, which proves it was parsed and not stored as text.
         assertThat(fold).isEqualTo("{\"kind\": \"fold\", \"line\": [[0, 0], [1, 1]]}");
@@ -63,12 +64,25 @@ class OrigamiModelRepositoryTest {
 
     @Test
     void listsModelsInSortOrder() {
-        repository.save(newModel("second", 2));
-        repository.save(newModel("first", 1));
+        repository.save(newModel("test-second", 200));
+        repository.save(newModel("test-first", 100));
 
+        // The seeded models come first: they use sort orders 1 to 3.
         assertThat(repository.findAllByOrderBySortOrderAscSlugAsc())
                 .extracting(OrigamiModel::getSlug)
-                .containsExactly("first", "second");
+                .endsWith("test-first", "test-second");
+    }
+
+    @Test
+    void seedsTheFirstModelsInBothLanguages() {
+        assertThat(repository.findAllByOrderBySortOrderAscSlugAsc())
+                .extracting(OrigamiModel::getSlug, OrigamiModel::getStepCount)
+                .containsExactly(tuple("dog-face", 5), tuple("cup", 6), tuple("paper-airplane", 9));
+
+        OrigamiModel airplane = repository.findBySlug("paper-airplane").orElseThrow();
+        assertThat(airplane.getTranslations()).containsOnlyKeys("en", "tr");
+        assertThat(airplane.getSteps()).allSatisfy(step ->
+                assertThat(step.getInstructions()).containsOnlyKeys("en", "tr"));
     }
 
     @Test
