@@ -1,5 +1,5 @@
 import { FoldError } from './fold'
-import type { FoldSpec, Vec2 } from './types'
+import type { FoldSpec, TurnModel, Vec2 } from './types'
 
 /**
  * Turns untrusted JSON (e.g. from the API) into a FoldSpec, or explains
@@ -33,9 +33,32 @@ export function parseFoldSpec(input: unknown): FoldSpec {
       return { kind: 'flip' }
     case 'rotate':
       return { kind: 'rotate', angle: number(value.angle, 'fold.angle') }
+    case 'shape': {
+      if (!Array.isArray(value.opens)) throw new FoldError('fold.opens must be a list')
+      const opens = value.opens.map((item: unknown, i: number) => {
+        const open = object(item, `fold.opens[${i}]`)
+        const angle = number(open.angle, `fold.opens[${i}].angle`)
+        if (angle < 0 || angle > 180) throw new FoldError(`fold.opens[${i}].angle must be between 0 and 180`)
+        if (open.keep !== undefined && !Array.isArray(open.keep)) {
+          throw new FoldError(`fold.opens[${i}].keep must be a list of steps`)
+        }
+        const keep = (open.keep as unknown[] | undefined)?.map((s, j) => number(s, `fold.opens[${i}].keep[${j}]`))
+        return { step: number(open.step, `fold.opens[${i}].step`), angle, ...(keep && { keep }) }
+      })
+      return {
+        kind: 'shape',
+        opens,
+        ...(value.turn !== undefined && { turn: turnModel(value.turn) }),
+      }
+    }
     default:
       throw new FoldError(`Unknown fold kind ${JSON.stringify(value.kind)}`)
   }
+}
+
+function turnModel(input: unknown): TurnModel {
+  const turn = object(input, 'fold.turn')
+  return { about: number(turn.about, 'fold.turn.about'), angle: number(turn.angle, 'fold.turn.angle') }
 }
 
 function object(input: unknown, path: string): Record<string, unknown> {

@@ -41,7 +41,27 @@ export function poseStep(plan: StepPlan, t: number): FacePose[] {
   const progress = Math.min(1, Math.max(0, t))
   const levelsBefore = stackLevels(plan.before)
   const levelsAfter = stackLevels(plan.after.faces)
-  const transform = motionAt(plan.motion, progress)
+  const { motion } = plan
+  if (motion.type === 'shape') {
+    const { hinges, turn } = motion
+    const shaped = plan.before.map((face) => {
+      const height = levelsBefore.get(face.id)! * LAYER_GAP
+      const vertices = face.xy.map(([x, y]) => {
+        // Inner openings first, so a hinge can ride on paper that a later one moves.
+        let p: Vec3 = [x, y, height]
+        for (const hinge of hinges) {
+          if (hinge.faces.has(face.id)) p = rotateAroundLine(p, hinge.line, hinge.radians * progress)
+        }
+        return turn ? rotateAroundLine(p, turn.line, turn.radians * progress) : p
+      })
+      return { id: face.id, uv: face.uv, vertices, moving: plan.moving.has(face.id) }
+    })
+    // Paper that swings below the table is pushed back up, so the model rests on it.
+    const lowest = Math.min(...shaped.flatMap((f) => f.vertices.map((v) => v[2])))
+    if (lowest >= 0) return shaped
+    return shaped.map((f) => ({ ...f, vertices: f.vertices.map(([x, y, z]): Vec3 => [x, y, z - lowest]) }))
+  }
+  const transform = motionAt(motion, progress)
 
   return plan.before.map((face: Face) => {
     const moving = plan.moving.has(face.id)
@@ -55,7 +75,7 @@ export function poseStep(plan: StepPlan, t: number): FacePose[] {
 }
 
 /** Where a point of a moving face is at `t`, before stacking height is added. */
-function motionAt(motion: Motion, t: number): (p: Vec2) => Vec3 {
+function motionAt(motion: Exclude<Motion, { type: 'shape' }>, t: number): (p: Vec2) => Vec3 {
   switch (motion.type) {
     case 'hinge': {
       const angle = motion.sign * (motion.returns ? CREASE_PEAK * Math.sin(Math.PI * t) : Math.PI * t)

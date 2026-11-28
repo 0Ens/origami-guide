@@ -30,6 +30,15 @@
   border-color: var(--accent);
 }
 
+.model-preview {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) - 4px);
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
 .model-card__body {
   min-width: 0;
 }

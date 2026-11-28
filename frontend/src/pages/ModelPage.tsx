@@ -9,6 +9,7 @@ import { PaperCard } from '../components/PaperCard'
 import { StatusMessage } from '../components/StatusMessage'
 import { InstructionPanel } from '../steps/InstructionPanel'
 import { modelSequence } from '../steps/modelSequence'
+import { PreviewPanel } from '../steps/PreviewPanel'
 import { useShortcuts } from '../steps/shortcuts'
 import { StepControls } from '../steps/StepControls'
 import { useStepPlayer } from '../steps/useStepPlayer'
@@ -39,6 +40,13 @@ function ModelView({ slug }: { slug: string }) {
   // The player lives up here, outside the loaded content, so switching the
   // language (which reloads the model) keeps the learner on their step.
   const player = useStepPlayer(data?.steps.length ?? 0)
+  // A model opens finished, so the learner sees what they will make before folding.
+  const [started, setStarted] = useState(false)
+  const start = () => {
+    setStarted(true)
+    player.goTo(0)
+  }
+  const shown = started ? player.step : (data?.steps.length ?? 0)
   const [cameraResets, setCameraResets] = useState(0)
   const folded = useMemo(() => (data ? modelSequence(data.steps) : null), [data])
 
@@ -48,6 +56,7 @@ function ModelView({ slug }: { slug: string }) {
 
   useShortcuts((shortcut) => {
     if (shortcut === 'resetCamera') setCameraResets((n) => n + 1)
+    else if (!started) start()
     else player.command(shortcut)
   }, folded?.ok === true)
 
@@ -83,23 +92,30 @@ function ModelView({ slug }: { slug: string }) {
               <Suspense fallback={<div className="model-page__viewer-loading">{t('model.viewerLoading')}</div>}>
                 <PaperViewer
                   sequence={folded.sequence}
-                  step={player.step}
+                  step={shown}
                   frontColor={data.paper.frontColor}
                   backColor={data.paper.backColor}
-                  label={viewerLabel(t, data, player.step)}
+                  label={viewerLabel(t, data, shown)}
                   cameraResets={cameraResets}
+                  scene={started ? 'steps' : 'preview'}
                 />
               </Suspense>
               <div className="model-page__panel">
-                <InstructionPanel steps={data.steps} step={player.step} />
-                <StepControls
-                  step={player.step}
-                  last={data.steps.length}
-                  playing={player.playing}
-                  onCommand={player.command}
-                  onGoTo={player.goTo}
-                  onResetCamera={() => setCameraResets((n) => n + 1)}
-                />
+                {started ? (
+                  <>
+                    <InstructionPanel steps={data.steps} step={player.step} />
+                    <StepControls
+                      step={player.step}
+                      last={data.steps.length}
+                      playing={player.playing}
+                      onCommand={player.command}
+                      onGoTo={player.goTo}
+                      onResetCamera={() => setCameraResets((n) => n + 1)}
+                    />
+                  </>
+                ) : (
+                  <PreviewPanel stepCount={data.steps.length} onStart={start} />
+                )}
               </div>
             </div>
           ) : (

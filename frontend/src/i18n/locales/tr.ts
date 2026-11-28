@@ -29,6 +29,12 @@ export const tr: Translation = {
     viewerLabelFinished: '{{title}} modelinin 3D kağıt görünümü, tamamlandı',
     noViewer: 'Bu model için 3D görünüm henüz hazır değil. Yazılı adımları takip edebilirsin.',
   },
+  preview: {
+    title: 'Bitmiş hali',
+    text: 'Kağıdın sonunda böyle görünecek. Çevirip her yönden bakabilirsin.',
+    start: 'Başla',
+    hint: 'Ya da → veya Boşluk tuşuna bas.',
+  },
   steps: {
     controls: 'Adım kontrolleri',
     current: 'Adım {{current}} / {{total}}',

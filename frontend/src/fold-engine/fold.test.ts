@@ -139,3 +139,21 @@ describe('flip and rotate', () => {
     expect(box.max[1]).toBeCloseTo(0.75)
   })
 })
+
+describe('top-layer folds', () => {
+  it('takes along paper lying on top of the moving paper, even if it is joined elsewhere', () => {
+    const square = (id: string, [u, v]: [number, number], size: number, layer: number): Face => {
+      const corners = (x: number, y: number) =>
+        [[x, y], [x + size, y], [x + size, y + size], [x, y + size]] as const
+      return { id, uv: corners(u, v), xy: corners(0, 0), layer }
+    }
+    // Two unconnected pieces: the small one rests on a corner of the big one, away from the finger.
+    const state: PaperState = { faces: [square('big', [0, 0], 0.5, 0), square('small', [0.7, 0.7], 0.2, 1)] }
+
+    const plan = planStep(state, {
+      kind: 'fold', line: [[0.6, 0], [0.6, 1]], direction: 'valley', moving: [0.1, 0.4], layers: 'top',
+    })
+
+    expect(plan.moving).toEqual(new Set(['big', 'small']))
+  })
+})

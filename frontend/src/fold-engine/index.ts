@@ -3,6 +3,7 @@ export { applyStep, FoldError, planStep, type Motion, type StepPlan } from './fo
 export { parseFoldSpec } from './parse'
 export { LAYER_GAP, poseFlat, poseStep, type FacePose } from './pose'
 export { foldGuide, type FoldGuide } from './guide'
+export type { Hinge, Spin } from './shape'
 export { easeInOut, foldSequence, poseAt, type FoldSequence } from './sequence'
 export { createSheet } from './split'
 export type * from './types'

@@ -64,4 +64,33 @@ export interface RotateSpec {
   readonly angle: number
 }
 
-export type FoldSpec = LineFoldSpec | FlipSpec | RotateSpec
+/**
+ * Gives the finished model its 3D shape, like opening a cup or spreading
+ * a plane's wings. It must be the last step: afterwards the paper is no
+ * longer flat, so no fold could follow.
+ */
+export interface ShapeSpec {
+  readonly kind: 'shape'
+  /** Earlier folds to open part of the way. */
+  readonly opens: readonly OpenFold[]
+  /** Then the whole model turns, for example to stand on its base. */
+  readonly turn?: TurnModel
+}
+
+export interface TurnModel {
+  /** The step whose fold line is the axis, such as the base of a cup. */
+  readonly about: number
+  /** Degrees, right-hand rule along the line as that step gave it. */
+  readonly angle: number
+}
+
+export interface OpenFold {
+  /** The step whose fold opens again; the paper it moved turns back. */
+  readonly step: number
+  /** How far: 0 stays closed, 180 lays the paper flat again. */
+  readonly angle: number
+  /** Later steps whose paper stays where it is, even if it came from `step`. */
+  readonly keep?: readonly number[]
+}
+
+export type FoldSpec = LineFoldSpec | FlipSpec | RotateSpec | ShapeSpec

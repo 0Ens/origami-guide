@@ -12,7 +12,8 @@ import {
   sub,
   type Line,
 } from './geometry'
-import { byLayer, normalizeLayers } from './layers'
+import { byLayer, convexOverlap, normalizeLayers } from './layers'
+import type { Hinge, Spin } from './shape'
 import { splitFace } from './split'
 import type { Face, FoldSpec, LineFoldSpec, PaperState, Vec2 } from './types'
 
@@ -24,6 +25,8 @@ export type Motion =
   | { readonly type: 'flip'; readonly axis: Line }
   /** Spin in the table plane. */
   | { readonly type: 'rotate'; readonly center: Vec2; readonly radians: number }
+  /** Open earlier folds part of the way, then turn the whole model; the result is not flat. */
+  | { readonly type: 'shape'; readonly hinges: readonly Hinge[]; readonly turn?: Spin }
 
 /**
  * Everything needed to show a step: the faces at its start (already cut
@@ -51,6 +54,8 @@ export function planStep(state: PaperState, spec: FoldSpec): StepPlan {
       return planFlip(state)
     case 'rotate':
       return planRotate(state, spec.angle)
+    case 'shape':
+      throw new FoldError('A shape step opens earlier steps, so it can only be planned by foldSequence')
   }
 }
 
@@ -116,8 +121,9 @@ function planLineFold(state: PaperState, spec: LineFoldSpec): StepPlan {
 
 /**
  * The paper a fold of the top layer takes along: start with the topmost
- * piece under the finger, then follow paper connections (shared edges on
- * the original sheet) without crossing the fold line.
+ * piece under the finger, then collect, without crossing the fold line,
+ * everything joined to it (shared edges on the original sheet) and
+ * everything lying on top of it, which cannot be passed through.
  */
 function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<string> {
   const grabbed = [...candidates].sort(byLayer).reverse().find((f) => containsPoint(f.xy, finger))
@@ -128,7 +134,7 @@ function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<stri
   while (queue.length > 0) {
     const current = queue.pop()!
     for (const other of candidates) {
-      if (!moving.has(other.id) && shareUvEdge(current, other)) {
+      if (!moving.has(other.id) && (shareUvEdge(current, other) || restsOn(other, current))) {
         moving.add(other.id)
         queue.push(other)
       }
@@ -136,6 +142,8 @@ function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<stri
   }
   return moving
 }
+
+const restsOn = (upper: Face, lower: Face): boolean => upper.layer > lower.layer && convexOverlap(upper.xy, lower.xy)
 
 /** True when two faces are joined along a stretch of edge on the original sheet. */
 export function shareUvEdge(a: Face, b: Face): boolean {
