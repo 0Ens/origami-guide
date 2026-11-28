@@ -31,6 +31,7 @@ Steps are JSON, stored per step in the backend (`fold_steps.fold`). Coordinates 
 | `crease` | same as `fold` | fold and unfold again, leaving a crease |
 | `flip` | | turn the model over, left edge to right (x ↦ 2·cx − x) |
 | `rotate` | `angle` | rotate counter-clockwise by `angle` degrees around the centre |
+| `shape` | `opens`, `turn?` | last step only: bend the flat model into its finished 3D shape |
 
 - `line`: two distinct points on the fold line, e.g. `[[0.5, 0], [0.5, 1]]`.
 - `direction`: `valley` brings the moving part towards you, `mountain` folds it behind.
@@ -43,6 +44,26 @@ Steps are JSON, stored per step in the backend (`fold_steps.fold`). Coordinates 
 ```
 
 folds the bottom-right triangle up over the top-left one.
+
+### The finished shape
+
+Most models are not flat when they are done: a cup opens, a plane spreads its wings. A
+`shape` step comes last and only opens folds that were already made:
+
+- `opens`: a list of `{ "step": n, "angle": degrees, "keep"?: [later steps] }`. The paper
+  that step `n` moved turns back around its fold line by `angle` (0 stays closed, 180 lies
+  flat again), always away from the paper it rests on. `keep` leaves the paper of later
+  steps closed, such as the corners locked into a cup's sides.
+- `turn`: `{ "about": n, "angle": degrees }` turns the whole model around the fold line
+  of step `n`, by the right-hand rule along the line as step `n` gave it, so a cup can
+  stand on its base. The model is then lifted so it rests on the table.
+
+```json
+{ "kind": "shape", "opens": [{ "step": 2, "angle": 30, "keep": [3, 4] }], "turn": { "about": 2, "angle": 90 } }
+```
+
+A fold line is found again in the finished model through paper that has not been folded
+since, so a step can only be opened while some of its paper is still unfolded.
 
 ## Limits
 
