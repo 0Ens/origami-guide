@@ -31,7 +31,7 @@ Steps are JSON, stored per step in the backend (`fold_steps.fold`). Coordinates 
 | `crease` | same as `fold` | fold and unfold again, leaving a crease |
 | `flip` | | turn the model over, left edge to right (x ↦ 2·cx − x) |
 | `rotate` | `angle` | rotate counter-clockwise by `angle` degrees around the centre |
-| `shape` | `opens`, `turn?` | last step only: bend the flat model into its finished 3D shape |
+| `shape` | `opens`, `pocket?`, `turn?` | last step only: bend the flat model into its finished 3D shape |
 
 - `line`: two distinct points on the fold line, e.g. `[[0.5, 0], [0.5, 1]]`.
 - `direction`: `valley` brings the moving part towards you, `mountain` folds it behind.
@@ -54,12 +54,18 @@ Most models are not flat when they are done: a cup opens, a plane spreads its wi
   that step `n` moved turns back around its fold line by `angle` (0 stays closed, 180 lies
   flat again), always away from the paper it rests on. `keep` leaves the paper of later
   steps closed, such as the corners locked into a cup's sides.
+- `pocket`: `{ "between": n, "closed": [later steps], "depth": d }` bends paper instead of
+  turning it on a hinge, like a cup pushed open. One wall is the paper step `n` moved, minus
+  the paper the `closed` steps moved; the other wall is the rest. The walls stay joined along
+  the fold lines of all these steps and move apart most where the paper is farthest from all
+  of them, each by up to `d` sheet widths. Bent faces are drawn as a grid of small triangles
+  (`FacePose.surface`). A pocket cannot be combined with `opens`.
 - `turn`: `{ "about": n, "angle": degrees }` turns the whole model around the fold line
   of step `n`, by the right-hand rule along the line as step `n` gave it, so a cup can
   stand on its base. The model is then lifted so it rests on the table.
 
 ```json
-{ "kind": "shape", "opens": [{ "step": 2, "angle": 30, "keep": [3, 4] }], "turn": { "about": 2, "angle": 90 } }
+{ "kind": "shape", "opens": [], "pocket": { "between": 2, "closed": [3, 4], "depth": 0.12 }, "turn": { "about": 2, "angle": 90 } }
 ```
 
 A fold line is found again in the finished model through paper that has not been folded
