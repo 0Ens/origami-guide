@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import sql from '../../../backend/src/main/resources/db/migration/V3__seed_models.sql?raw'
 import { boundingBox } from './geometry'
 import { parseFoldSpec } from './parse'
-import type { FacePose } from './pose'
+import { LAYER_GAP, type FacePose } from './pose'
 import { foldSequence, poseAt } from './sequence'
 import type { PaperState, Vec2 } from './types'
 
@@ -24,6 +24,32 @@ const span = (faces: readonly FacePose[], axis: 0 | 1 | 2) => {
   const values = faces.flatMap((f) => f.vertices.map((v) => v[axis]))
   return [Math.min(...values), Math.max(...values)]
 }
+/**
+ * How far apart the finished model puts one point of the sheet. Faces that
+ * meet on the sheet share an edge there, so each face corner lying on
+ * another face's edge (in uv) is placed by both, and both must agree.
+ */
+function largestTear(faces: readonly FacePose[]): number {
+  let largest = 0
+  for (const a of faces) {
+    for (const b of faces) {
+      if (a === b) continue
+      a.uv.forEach((p, i) => {
+        b.uv.forEach((q, j) => {
+          const k = (j + 1) % b.uv.length
+          const r = b.uv[k]
+          const [dx, dy] = [r[0] - q[0], r[1] - q[1]]
+          const t = ((p[0] - q[0]) * dx + (p[1] - q[1]) * dy) / (dx * dx + dy * dy)
+          if (t < -1e-6 || t > 1 + 1e-6 || Math.hypot(q[0] + t * dx - p[0], q[1] + t * dy - p[1]) > 1e-6) return
+          const there = b.vertices[j].map((c, axis) => c + t * (b.vertices[k][axis] - c))
+          largest = Math.max(largest, Math.hypot(...there.map((c, axis) => c - a.vertices[i][axis])))
+        })
+      })
+    }
+  }
+  return largest
+}
+
 const hasPoint = (state: PaperState, [x, y]: Vec2) =>
   state.faces.some((f) => f.xy.some(([px, py]) => Math.hypot(px - x, py - y) < 0.01))
 
@@ -41,6 +67,12 @@ describe('seed models', () => {
     }
   })
 
+  it.each(['dog-face', 'cup', 'paper-airplane'])('%s: the finished shape does not tear the paper', (slug) => {
+    const model = finished(slug)
+    // Layers may sit apart by up to the stack's thickness, never more.
+    expect(largestTear(model)).toBeLessThan(model.length * LAYER_GAP)
+  })
+
   it('dog-face: both ears hang below the forehead line', () => {
     const end = run('dog-face').states.at(-1)!
     expect(hasPoint(end, [0.09, 0.12])).toBe(true)
@@ -55,12 +87,12 @@ describe('seed models', () => {
     expect(box(end).max[1]).toBeCloseTo(0.9142)
   })
 
-  it('cup: stands on its base with the mouth open', () => {
+  it('cup: stands on its base with the mouth pushed open', () => {
     const cup = finished('cup')
     const [bottom, top] = span(cup, 2)
     expect(bottom).toBeCloseTo(0)
     expect(top).toBeGreaterThan(0.4)
-    // The base is a fold, so it stays narrow; the mouth opens wide at the top.
+    // The base is a fold, so it stays closed; the walls part most at the mouth.
     const base = cup.flatMap((f) => f.vertices).filter((v) => v[2] < 0.01)
     base.forEach((v) => expect(v[1]).toBeCloseTo(0.5, 1))
     expect(span(cup, 1)[1] - span(cup, 1)[0]).toBeGreaterThan(0.15)
