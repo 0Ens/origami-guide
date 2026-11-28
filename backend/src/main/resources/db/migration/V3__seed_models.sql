@@ -79,8 +79,11 @@ WITH data (step_number, fold, en, tr) AS (VALUES
      'Fold only the front flap at the top down over the folded corners.',
      'Üstteki yalnızca ön kanadı, katladığın köşelerin üzerine indir.'),
     (6, '{"kind":"fold","line":[[0,0.9142135624],[1,0.9142135624]],"direction":"mountain","moving":[0.5,1.15]}',
-     'Fold the other flap down behind. Open the top and your cup is ready.',
-     'Diğer kanadı arkaya doğru indir. Ağzını aç, bardağın hazır.')
+     'Fold the other flap down behind.',
+     'Diğer kanadı arkaya doğru indir.'),
+    (7, '{"kind":"shape","opens":[{"step":2,"angle":30,"keep":[3,4]}],"turn":{"about":2,"angle":90}}',
+     'Gently open the top and stand the cup up. It is ready!',
+     'Ağzını nazikçe aç ve bardağı dik tut. Bardağın hazır!')
 ), inserted AS (
     INSERT INTO fold_steps (model_id, step_number, fold)
     SELECT m.id, data.step_number, data.fold::jsonb
@@ -121,8 +124,11 @@ WITH data (step_number, fold, en, tr) AS (VALUES
      'Turn the plane over.',
      'Uçağı ters çevir.'),
     (9, '{"kind":"fold","line":[[0.2516469336,1],[0.3716469336,0]],"direction":"valley","moving":[0.4316469336,0.2],"layers":"top"}',
-     'Fold the second wing to match. Open the wings and let it fly!',
-     'İkinci kanadı da aynı şekilde katla. Kanatları aç ve uçur!')
+     'Fold the second wing to match.',
+     'İkinci kanadı da aynı şekilde katla.'),
+    (10, '{"kind":"shape","opens":[{"step":9,"angle":90},{"step":7,"angle":90}],"turn":{"about":9,"angle":90}}',
+     'Spread the wings level and let it fly!',
+     'Kanatları yatay olacak şekilde aç ve uçur!')
 ), inserted AS (
     INSERT INTO fold_steps (model_id, step_number, fold)
     SELECT m.id, data.step_number, data.fold::jsonb

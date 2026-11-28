@@ -77,7 +77,7 @@ class OrigamiModelRepositoryTest {
     void seedsTheFirstModelsInBothLanguages() {
         assertThat(repository.findAllByOrderBySortOrderAscSlugAsc())
                 .extracting(OrigamiModel::getSlug, OrigamiModel::getStepCount)
-                .containsExactly(tuple("dog-face", 5), tuple("cup", 6), tuple("paper-airplane", 9));
+                .containsExactly(tuple("dog-face", 5), tuple("cup", 7), tuple("paper-airplane", 10));
 
         OrigamiModel airplane = repository.findBySlug("paper-airplane").orElseThrow();
         assertThat(airplane.getTranslations()).containsOnlyKeys("en", "tr");
