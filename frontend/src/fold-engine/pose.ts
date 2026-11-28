@@ -44,13 +44,23 @@ export function poseStep(plan: StepPlan, t: number): FacePose[] {
   const { motion } = plan
   if (motion.type === 'shape') {
     const { hinges, turn } = motion
+    const heightOf = (id: string) => levelsBefore.get(id)! * LAYER_GAP
+    // Each opening turns around its fold line raised to the paper it moves,
+    // so a thick stack stays on its fold instead of sliding off it.
+    const pivots = hinges.map((hinge) => {
+      const heights = [...hinge.faces].map(heightOf)
+      return heights.reduce((sum, h) => sum + h, 0) / heights.length
+    })
     const shaped = plan.before.map((face) => {
-      const height = levelsBefore.get(face.id)! * LAYER_GAP
+      const height = heightOf(face.id)
+      // Openings never share paper, so a face turns on one hinge at most.
+      const hinge = hinges.findIndex((h) => h.faces.has(face.id))
       const vertices = face.xy.map(([x, y]) => {
-        // Inner openings first, so a hinge can ride on paper that a later one moves.
         let p: Vec3 = [x, y, height]
-        for (const hinge of hinges) {
-          if (hinge.faces.has(face.id)) p = rotateAroundLine(p, hinge.line, hinge.radians * progress)
+        if (hinge >= 0) {
+          const pivot = pivots[hinge]
+          const [px, py, pz] = rotateAroundLine([x, y, height - pivot], hinges[hinge].line, hinges[hinge].radians * progress)
+          p = [px, py, pz + pivot]
         }
         return turn ? rotateAroundLine(p, turn.line, turn.radians * progress) : p
       })

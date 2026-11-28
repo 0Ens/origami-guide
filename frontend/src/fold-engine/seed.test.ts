@@ -81,6 +81,9 @@ describe('seed models', () => {
         expect(low).toBeGreaterThan(0.1)
       }
     }
+    // Both wings leave the body at the same height.
+    const [first, second] = wings.map((w) => span(w, 2)[0])
+    expect(first).toBeCloseTo(second, 2)
     // One wing reaches out to each side of the body.
     const [left, right] = wings.map((w) => span(w, 0)).sort((a, b) => a[0] - b[0])
     expect(left[0]).toBeLessThan(0.15)
