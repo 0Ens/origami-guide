@@ -12,7 +12,7 @@ import {
   sub,
   type Line,
 } from './geometry'
-import { byLayer, normalizeLayers } from './layers'
+import { byLayer, convexOverlap, normalizeLayers } from './layers'
 import { splitFace } from './split'
 import type { Face, FoldSpec, LineFoldSpec, PaperState, Vec2 } from './types'
 
@@ -116,8 +116,9 @@ function planLineFold(state: PaperState, spec: LineFoldSpec): StepPlan {
 
 /**
  * The paper a fold of the top layer takes along: start with the topmost
- * piece under the finger, then follow paper connections (shared edges on
- * the original sheet) without crossing the fold line.
+ * piece under the finger, then collect, without crossing the fold line,
+ * everything joined to it (shared edges on the original sheet) and
+ * everything lying on top of it, which cannot be passed through.
  */
 function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<string> {
   const grabbed = [...candidates].sort(byLayer).reverse().find((f) => containsPoint(f.xy, finger))
@@ -128,7 +129,7 @@ function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<stri
   while (queue.length > 0) {
     const current = queue.pop()!
     for (const other of candidates) {
-      if (!moving.has(other.id) && shareUvEdge(current, other)) {
+      if (!moving.has(other.id) && (shareUvEdge(current, other) || restsOn(other, current))) {
         moving.add(other.id)
         queue.push(other)
       }
@@ -136,6 +137,8 @@ function attachedToTopLayer(candidates: readonly Face[], finger: Vec2): Set<stri
   }
   return moving
 }
+
+const restsOn = (upper: Face, lower: Face): boolean => upper.layer > lower.layer && convexOverlap(upper.xy, lower.xy)
 
 /** True when two faces are joined along a stretch of edge on the original sheet. */
 export function shareUvEdge(a: Face, b: Face): boolean {
