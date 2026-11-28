@@ -26,6 +26,12 @@ export const en = {
     viewerLabelFinished: '3D paper model of {{title}}, finished',
     noViewer: 'The 3D view is not available for this model yet. You can still follow the written steps.',
   },
+  preview: {
+    title: 'Finished model',
+    text: 'This is how your paper will end up. Turn it to look from every side.',
+    start: 'Start',
+    hint: 'Or press → or Space.',
+  },
   steps: {
     controls: 'Step controls',
     current: 'Step {{current}} of {{total}}',
